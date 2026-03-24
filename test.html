@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Emscripten Worklet UUID Repro</title>
+  <style>
+    body {
+      font-family: monospace;
+      margin: 24px;
+      max-width: 840px;
+    }
+
+    button {
+      font: inherit;
+      padding: 8px 12px;
+    }
+
+    pre {
+      background: #f4f4f4;
+      border: 1px solid #ddd;
+      padding: 12px;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <h1>Emscripten Worklet UUID Repro</h1>
+  <p>This page loads an Emscripten <code>-sENVIRONMENT=worklet</code> bundle into an <code>AudioWorklet</code> and calls <code>uuid_generate()</code> from the processor constructor.</p>
+  <p>The repro is successful when every generated UUID is identical.</p>
+  <button id="run">Run repro</button>
+  <pre id="log"></pre>
+  <script>
+    const logNode = document.getElementById("log");
+    const log = (...args) => {
+      logNode.textContent += `${args.join(" ")}\n`;
+    };
+
+    document.getElementById("run").addEventListener("click", async () => {
+      const context = new AudioContext();
+
+      try {
+        await context.audioWorklet.addModule("repro.js");
+        log("module loaded");
+
+        const node = new AudioWorkletNode(context, "uuid-repro");
+        node.port.onmessage = (event) => {
+          log(JSON.stringify(event.data, null, 2));
+        };
+
+        node.connect(context.destination);
+        await context.resume();
+        log("audio context resumed");
+      } catch (error) {
+        log("main-thread error:", error.name, error.message);
+        console.error(error);
+      }
+    });
+  </script>
+</body>
+</html>
